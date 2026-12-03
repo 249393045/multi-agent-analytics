@@ -7,12 +7,10 @@ Requires-Dist: uvicorn[standard]
 Requires-Dist: sqlalchemy>=2.0
 Requires-Dist: pymysql
 Requires-Dist: redis>=5.0
-Requires-Dist: langchain>=0.3
-Requires-Dist: langchain-openai
+Requires-Dist: openai>=1.0
 Requires-Dist: pyyaml
 Requires-Dist: pydantic-settings
 Provides-Extra: dev
 Requires-Dist: pytest; extra == "dev"
-Requires-Dist: pytest-asyncio; extra == "dev"
 Requires-Dist: httpx; extra == "dev"
 Requires-Dist: ruff; extra == "dev"

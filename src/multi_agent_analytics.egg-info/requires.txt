@@ -3,13 +3,11 @@ uvicorn[standard]
 sqlalchemy>=2.0
 pymysql
 redis>=5.0
-langchain>=0.3
-langchain-openai
+openai>=1.0
 pyyaml
 pydantic-settings
 
 [dev]
 pytest
-pytest-asyncio
 httpx
 ruff
