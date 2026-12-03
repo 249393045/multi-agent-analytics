@@ -1,0 +1,14 @@
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: analytics
+      MYSQL_USER: analyst
+      MYSQL_PASSWORD: analystpass
+    ports: ["3307:3306"]
+    volumes: ["./mysql_data:/var/lib/mysql"]
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
