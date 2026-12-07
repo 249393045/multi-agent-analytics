@@ -8,5 +8,9 @@ engine = create_engine(
     max_overflow=10,
     pool_recycle=3600,
     pool_pre_ping=True,
+    connect_args={
+        "charset": "utf8mb4",
+        "init_command": "SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci",
+    },
 )
 SessionLocal = sessionmaker(bind=engine)
