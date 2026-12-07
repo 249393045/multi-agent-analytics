@@ -1,0 +1,40 @@
+import streamlit as st
+import requests
+
+st.set_page_config(page_title="智能数据分析", page_icon="📊")
+st.title("📊 智能数据分析")
+st.caption("输入自然语言问题，Agent 自动生成 SQL 并查询数据库")
+
+question = st.text_input("你的问题",placeholder="例如：华东区总销售额是多少？")
+
+if st.button("查询",type="primary"):
+    if not question.strip():
+        st.warning("请输入问题")
+    else:
+        with st.spinner("Agent 思考中..."):
+            try:
+                resp = requests.post(
+                    "http://127.0.0.1:8000/ask",
+                    json={"question": question},
+                    timeout=60,
+                )
+                resp.raise_for_status()
+                data = resp.json()
+
+                if "sql" in data:
+                    st.subheader("生成的 SQL")
+                    st.code(data["sql"],language="sql")
+
+                if "result" in data and "rows" in data["result"]:
+                    st.subheader("查询结果")
+                    rows = data["result"]["rows"]
+                    if rows:
+                        st.dataframe(rows)
+                    else:
+                        st.info("查询结果为空")
+                elif "answer" in data:
+                    st.info(data["answer"])
+            except requests.exceptions.ConnectionError:
+                st.error("无法连接后端，请确认 uvicorn 正在运行（端口8000）")
+            except Exception as e:
+                st.error(f"请求失败：{e}")
