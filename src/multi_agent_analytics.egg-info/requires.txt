@@ -6,6 +6,8 @@ redis>=5.0
 openai>=1.0
 pyyaml
 pydantic-settings
+requests>=2.31
+streamlit>=1.30
 
 [dev]
 pytest

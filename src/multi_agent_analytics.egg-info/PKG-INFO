@@ -10,6 +10,8 @@ Requires-Dist: redis>=5.0
 Requires-Dist: openai>=1.0
 Requires-Dist: pyyaml
 Requires-Dist: pydantic-settings
+Requires-Dist: requests>=2.31
+Requires-Dist: streamlit>=1.30
 Provides-Extra: dev
 Requires-Dist: pytest; extra == "dev"
 Requires-Dist: httpx; extra == "dev"
