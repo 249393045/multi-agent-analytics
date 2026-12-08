@@ -15,6 +15,9 @@ FORBIDDEN = re.compile(
 
 # 这是原来的同步查询逻辑，我们把它包起来
 def _execute_sql(sql: str, max_rows: int = 100) -> dict:
+    # 清理大模型可能生成的全角符号
+    sql = sql.replace("（", "(").replace("）", ")").replace("，", ",").replace("；", ";")
+
     if FORBIDDEN.search(sql):
         return {"error": "禁止执行非查询语句", "sql": sql}
 

@@ -28,24 +28,23 @@ if st.button("查询",type="primary"):
                 resp.raise_for_status()
                 data = resp.json()
 
-                if "sql" in data and data["sql"] != "N/A":
-                    st.subheader("执行的内部操作")
-                    st.code(data["sql"], language="sql")
+                st.subheader("最终回答")
+                st.write(data.get("answer", "无回答"))
 
-                if "result" in data:
-                    res = data["result"]
-                    if "rows" in res:
-                        st.subheader("查询结果")
-                        rows = res["rows"]
-                        if rows:
-                            st.dataframe(rows)
-                        else:
-                            st.info("查询结果为空")
-                    elif "answer" in res:
-                        st.subheader("回答")
-                        st.markdown(res["answer"])  # 用 markdown 渲染文档内容更漂亮
-                    elif "error" in res:
-                        st.error(res["error"])
+                with st.expander("查看底层工作过程"):
+                    # 1. 处理 SQL 数据
+                    if data.get("sql_data") and data["sql_data"] != "无法通过数据库回答。":
+                        st.markdown("**🗄️ 数据库查询：**")
+                        st.code(data["sql_data"], language="json")
+                    elif data.get("sql_data") == "无法通过数据库回答。":
+                        st.markdown("**🗄️ 数据库查询：** 本次未触发数据库查询")
+
+                    # 2. 处理 RAG 数据
+                    if data.get("rag_data") and data["rag_data"] != "没有":
+                        st.markdown("**📚 文档检索：**")
+                        st.markdown(data["rag_data"])
+                    elif data.get("rag_data") == "没有" or not data.get("rag_data"):
+                        st.markdown("**📚 文档检索：** 本次未触发文档检索")
             except requests.exceptions.ConnectionError:
                 st.error("无法连接后端，请确认 uvicorn 正在运行（端口8000）")
             except Exception as e:

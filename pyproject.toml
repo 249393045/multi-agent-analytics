@@ -15,6 +15,7 @@ dependencies = [
     "streamlit>=1.30",
     "chromadb>=0.4.24",
     "sentence-transformers>=2.5.1",
+    "langgraph",
 ]
 
 [project.optional-dependencies]
