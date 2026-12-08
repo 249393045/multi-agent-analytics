@@ -1,9 +1,13 @@
 import streamlit as st
 import requests
+import uuid
 
 st.set_page_config(page_title="智能数据分析", page_icon="📊")
 st.title("📊 智能数据分析")
 st.caption("输入自然语言问题，Agent 自动生成 SQL 并查询数据库")
+
+if "seesion_id" not in st.session_state:
+    st.session_state["seesion_id"] = str(uuid.uuid4())
 
 question = st.text_input("你的问题",placeholder="例如：华东区总销售额是多少？")
 
@@ -15,7 +19,10 @@ if st.button("查询",type="primary"):
             try:
                 resp = requests.post(
                     "http://127.0.0.1:8000/ask",
-                    json={"question": question},
+                    json={
+                        "question": question,
+                        "session_id": st.session_state["seesion_id"]
+                    },
                     timeout=60,
                 )
                 resp.raise_for_status()
