@@ -51,7 +51,7 @@ async def run_sql(sql: str) -> dict:
 
     print(f"🐢 [缓存未命中] 正在查数据库: {sql}")
     # 3. 没命中，去查数据库
-    result = _execute_sql(sql)
+    result = await asyncio.to_thread(_execute_sql, sql)
 
     # 4. 如果查询成功，把结果存进 Redis，设置 5 分钟（300秒）过期
     if "error" not in result:

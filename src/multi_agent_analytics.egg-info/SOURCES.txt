@@ -7,6 +7,8 @@ src/api/main.py
 src/core/__init__.py
 src/core/config.py
 src/core/database.py
+src/core/memory.py
+src/core/redis_client.py
 src/multi_agent_analytics.egg-info/PKG-INFO
 src/multi_agent_analytics.egg-info/SOURCES.txt
 src/multi_agent_analytics.egg-info/dependency_links.txt

@@ -8,6 +8,8 @@ pyyaml
 pydantic-settings
 requests>=2.31
 streamlit>=1.30
+chromadb>=0.4.24
+sentence-transformers>=2.5.1
 
 [dev]
 pytest

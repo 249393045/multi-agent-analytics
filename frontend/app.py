@@ -28,19 +28,24 @@ if st.button("查询",type="primary"):
                 resp.raise_for_status()
                 data = resp.json()
 
-                if "sql" in data:
-                    st.subheader("生成的 SQL")
-                    st.code(data["sql"],language="sql")
+                if "sql" in data and data["sql"] != "N/A":
+                    st.subheader("执行的内部操作")
+                    st.code(data["sql"], language="sql")
 
-                if "result" in data and "rows" in data["result"]:
-                    st.subheader("查询结果")
-                    rows = data["result"]["rows"]
-                    if rows:
-                        st.dataframe(rows)
-                    else:
-                        st.info("查询结果为空")
-                elif "answer" in data:
-                    st.info(data["answer"])
+                if "result" in data:
+                    res = data["result"]
+                    if "rows" in res:
+                        st.subheader("查询结果")
+                        rows = res["rows"]
+                        if rows:
+                            st.dataframe(rows)
+                        else:
+                            st.info("查询结果为空")
+                    elif "answer" in res:
+                        st.subheader("回答")
+                        st.markdown(res["answer"])  # 用 markdown 渲染文档内容更漂亮
+                    elif "error" in res:
+                        st.error(res["error"])
             except requests.exceptions.ConnectionError:
                 st.error("无法连接后端，请确认 uvicorn 正在运行（端口8000）")
             except Exception as e:

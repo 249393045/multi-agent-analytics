@@ -12,6 +12,8 @@ Requires-Dist: pyyaml
 Requires-Dist: pydantic-settings
 Requires-Dist: requests>=2.31
 Requires-Dist: streamlit>=1.30
+Requires-Dist: chromadb>=0.4.24
+Requires-Dist: sentence-transformers>=2.5.1
 Provides-Extra: dev
 Requires-Dist: pytest; extra == "dev"
 Requires-Dist: httpx; extra == "dev"
