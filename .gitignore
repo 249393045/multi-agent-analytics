@@ -3,3 +3,5 @@ mysql_data/
 __pycache__/
 *.pyc
 .venv/
+chroma_data/
+mysql_data/
