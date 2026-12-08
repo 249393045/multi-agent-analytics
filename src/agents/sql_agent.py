@@ -42,7 +42,7 @@ async def ask(question: str, session_id: str = "default") -> dict:
     if sql == "CANNOT_QUERY":
         result = {"answer": "无法用 SQL 回答该问题"}
     else:
-        result = run_sql(sql)
+        result = await run_sql(sql)
 
     # 5. 将本轮的问答存入 Redis
     await save_message(session_id, "user", question)
