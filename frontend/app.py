@@ -11,6 +11,21 @@ st.caption("输入自然语言问题，基于大模型的企业级数据分析�
 if "session_id" not in st.session_state:
     st.session_state["session_id"] = str(uuid.uuid4())
 
+st.markdown("### 📂 知识库管理")
+uploaded_file = st.file_uploader("上传新的业务文档 (PDF/TXT/MD)", type=["pdf", "txt", "md"])
+if uploaded_file is not None:
+    if st.button("确认上传并解析"):
+        with st.spinner("正在解析并向量化文档..."):
+            try:
+                files = {"file": (uploaded_file.name, uploaded_file.getvalue())}
+                resp = requests.post("http://127.0.0.1:8000/upload_doc", files=files)
+                if resp.status_code == 200:
+                    st.success(resp.json()["message"])
+                else:
+                    st.error("上传失败")
+            except Exception as e:
+                st.error(f"连接失败: {e}")
+
 question = st.text_input("你的问题", placeholder="例如：查一下华东区销售额，并算一下占 124000 的百分比")
 
 if st.button("查询", type="primary"):

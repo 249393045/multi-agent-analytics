@@ -16,6 +16,9 @@ dependencies = [
     "chromadb>=0.4.24",
     "sentence-transformers>=2.5.1",
     "langgraph",
+    "pypdf",
+    "rank_bm25",
+    "jieba",
 ]
 
 [project.optional-dependencies]

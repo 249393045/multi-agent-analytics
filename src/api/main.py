@@ -1,7 +1,8 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, UploadFile, File
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 import json
+from src.skills.search_docs import add_document_to_rag
 from src.agents.multi_agent import app_graph, run_multi_agent
 
 app = FastAPI(title="Multi-Agent Analytics")
@@ -49,6 +50,11 @@ async def sse_generator(question: str, session_id: str):
 async def ask_stream_endpoint(q: Question):
     return StreamingResponse(sse_generator(q.question, q.session_id), media_type="text/event-stream")
 
+@app.post("/upload_doc")
+async def upload_doc(file: UploadFile = File(...)):
+    contents = await file.read()
+    result_msg = add_document_to_rag(file.filename, contents)
+    return {"message": result_msg}
 
 @app.get("/health")
 def health():
