@@ -52,13 +52,13 @@ def check_backend() -> bool:
 
 # ---------------------------------------------------------------- 展示层小组件
 def render_chart(chart_base64: str) -> None:
-    """渲染 base64 图表，宽度自适应"""
+    """渲染 base64 图表，限制最大宽度，避免撑满整屏"""
     try:
         img_bytes = base64.b64decode(chart_base64)
         try:
-            st.image(img_bytes, width="stretch")
+            st.image(img_bytes, width=640)
         except Exception:
-            st.image(img_bytes, use_container_width=True)
+            st.image(img_bytes, use_container_width=False, width=640)
     except Exception as e:
         st.error(f"图片渲染失败: {e}")
 
@@ -193,7 +193,7 @@ if prompt:
                     "session_id": st.session_state.session_id,
                 },
                 stream=True,
-                timeout=60,
+                timeout=300,
             )
             resp.raise_for_status()
 

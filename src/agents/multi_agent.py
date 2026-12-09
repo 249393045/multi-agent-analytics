@@ -136,6 +136,8 @@ async def coder_agent_node(state: AgentState):
     if exec_result["success"]:
         output_text = exec_result["output"]
         chart_b64 = ""
+        # coder_note 是给 LLM 看的摘要，绝不能包含 base64 图片本体
+        coder_note = output_text
 
         # 1. 尝试从输出里提取 base64
         if "'image_base64':" in output_text or '"image_base64":' in output_text:
@@ -146,11 +148,19 @@ async def coder_agent_node(state: AgentState):
                 if isinstance(dict_result, dict) and dict_result.get("success"):
                     chart_b64 = dict_result.get("image_base64", "")
                     print(f"✅ [Coder 专家] 成功提取到图片，Base64 长度: {len(chart_b64)}")
+
+                    # 关键：剥离 base64 后再回写 State。
+                    # 27k+ 字符的高熵 base64 会占用上万 token，直接拼进总结 Prompt
+                    # 会导致模型上下文溢出并返回空内容。
+                    summary = {k: v for k, v in dict_result.items() if k != "image_base64"}
+                    summary["chart_generated"] = bool(chart_b64)
+                    summary["chart_base64_chars"] = len(chart_b64)
+                    coder_note = json.dumps(summary, ensure_ascii=False)
             except Exception as e:
                 print(f"⚠️ [Coder 专家] 解析图片数据失败: {e}")
 
         return {
-            "coder_data": f"代码执行结果：\n{output_text}",
+            "coder_data": f"代码执行结果：\n{coder_note[:2000]}",
             "chart_base64": chart_b64
         }
     else:
@@ -158,14 +168,35 @@ async def coder_agent_node(state: AgentState):
 
 
 # --- 节点 4：汇总专家 ---
+def _clip(value, limit: int = 2000) -> str:
+    """裁掉超长字段，防止单条上下文把 Prompt 撑爆（大 JSON、图片、长文档）"""
+    if value is None or value == "":
+        return "无"
+    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+    if len(text) <= limit:
+        return text
+    return f"{text[:limit]}……（内容过长已截断，原始长度 {len(text)} 字符）"
+
+
+def _fallback_answer(state: AgentState) -> str:
+    """模型返回空内容时的确定性兜底，保证前端永远有可读结论"""
+    if state.get("coder_data"):
+        return "已完成数据处理与图表生成，明细见下方「查看底层工作细节」。"
+    if state.get("sql_data") and state.get("sql_data") not in ("无数据", "[]"):
+        return f"已完成查询，结果如下：\n\n{_clip(state['sql_data'], 800)}"
+    if state.get("rag_data"):
+        return f"已检索到以下业务文档：\n\n{_clip(state['rag_data'], 800)}"
+    return "本轮未命中数据或文档，建议换一种问法，或先在侧边栏上传相关业务文档。"
+
+
 async def synthesizer_node(state: AgentState):
     prompt = f"""你是总结专家。请结合下面三方面的信息回答用户。
 
-    历史上下文：{state.get('history', [])}
+    历史上下文：{_clip(state.get('history'), 1000)}
     用户问题：{state['question']}
-    数据库结果：{state.get('sql_data', '无')}
-    文档结果：{state.get('rag_data', '无')}
-    计算代码结果：{state.get('coder_data', '无')}
+    数据库结果：{_clip(state.get('sql_data'), 2000)}
+    文档结果：{_clip(state.get('rag_data'), 2000)}
+    计算代码结果：{_clip(state.get('coder_data'), 2000)}
 
     注意：
     1. 如果数据库结果是 '无数据' 或 '[]'，请直接告诉用户没找到。
@@ -177,7 +208,11 @@ async def synthesizer_node(state: AgentState):
         messages=[{"role": "user", "content": prompt}],
         temperature=0,
     )
-    final_answer = resp.choices[0].message.content.strip()
+
+    final_answer = (resp.choices[0].message.content or "").strip()
+    if not final_answer:
+        print("⚠️ [总结专家] 模型返回空内容，启用兜底回答")
+        final_answer = _fallback_answer(state)
 
     # 将这一轮对话存入 Redis
     session_id = state.get("session_id", "default")
@@ -267,5 +302,6 @@ async def run_multi_agent(question: str, session_id: str = "default") -> dict:
         "sql_data": final_state.get("sql_data"),
         "rag_data": final_state.get("rag_data"),
         "coder_data": final_state.get("coder_data"),
+        "chart_base64": final_state.get("chart_base64"),
         "answer": final_state.get("final_answer")
     }

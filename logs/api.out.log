@@ -1,0 +1,62 @@
+INFO:     127.0.0.1:61581 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61592 - "POST /ask_stream HTTP/1.1" 200 OK
+
+[路由决定] 识别意图为: coder
+[SQL 专家] 生成的 SQL: SELECT region, SUM(amount) FROM sales GROUP BY region;
+🔥 [缓存命中] SELECT region, SUM(amount) FROM sales GROUP BY region;
+[Coder 专家] 生成的代码:
+import json
+records = json.loads(data)
+result = generate_chart(records, x_key='region', y_key='SUM(amount)', chart_type='pie')
+print(result)
+✅ [Coder 专家] 成功提取到图片，Base64 长度: 27732
+INFO:     127.0.0.1:58381 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49939 - "POST /ask_stream HTTP/1.1" 200 OK
+
+[路由决定] 识别意图为: coder
+[SQL 专家] 生成的 SQL: SELECT region, SUM(amount) FROM sales GROUP BY region;
+🔥 [缓存命中] SELECT region, SUM(amount) FROM sales GROUP BY region;
+[Coder 专家] 生成的代码:
+import json
+records = json.loads(data)
+result = generate_chart(records, x_key='region', y_key='SUM(amount)', chart_type='pie')
+print(result)
+✅ [Coder 专家] 成功提取到图片，Base64 长度: 27732
+INFO:     127.0.0.1:55503 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65348 - "POST /ask_stream HTTP/1.1" 200 OK
+
+[路由决定] 识别意图为: coder
+[SQL 专家] 生成的 SQL: SELECT region, SUM(amount) FROM sales GROUP BY region;
+🔥 [缓存命中] SELECT region, SUM(amount) FROM sales GROUP BY region;
+[Coder 专家] 生成的代码:
+import json
+records = json.loads(data)
+result = generate_chart(records, x_key='region', y_key='SUM(amount)', chart_type='pie')
+print(result)
+✅ [Coder 专家] 成功提取到图片，Base64 长度: 27732
+INFO:     127.0.0.1:59576 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52384 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54031 - "POST /ask_stream HTTP/1.1" 200 OK
+
+[路由决定] 识别意图为: coder
+[SQL 专家] 生成的 SQL: SELECT region, SUM(amount) FROM sales GROUP BY region;
+🔥 [缓存命中] SELECT region, SUM(amount) FROM sales GROUP BY region;
+[Coder 专家] 生成的代码:
+import json
+records = json.loads(data)
+result = generate_chart(records, x_key='region', y_key='SUM(amount)', chart_type='pie')
+print(result)
+✅ [Coder 专家] 成功提取到图片，Base64 长度: 27732
+INFO:     127.0.0.1:50705 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63484 - "POST /ask_stream HTTP/1.1" 200 OK
+
+[路由决定] 识别意图为: coder
+[SQL 专家] 生成的 SQL: SELECT region, SUM(amount) FROM sales GROUP BY region;
+🔥 [缓存命中] SELECT region, SUM(amount) FROM sales GROUP BY region;
+[Coder 专家] 生成的代码:
+import json
+records = json.loads(data)
+result = generate_chart(records, x_key='region', y_key='SUM(amount)', chart_type='pie')
+print(result)
+✅ [Coder 专家] 成功提取到图片，Base64 长度: 27732
+INFO:     127.0.0.1:60007 - "GET /health HTTP/1.1" 200 OK
