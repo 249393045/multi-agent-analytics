@@ -6,6 +6,7 @@ from src.skills.run_sql import run_sql
 from src.skills.search_docs import search_docs
 from src.skills.execute_python import execute_python
 from src.core.memory import get_history, save_message
+from src.skills.generate_chart import generate_chart
 import json
 
 client = AsyncOpenAI(
@@ -22,6 +23,7 @@ class AgentState(TypedDict):
     sql_data: str
     rag_data: str
     coder_data: str
+    chart_base64: str
     final_answer: str
 
 
@@ -86,7 +88,7 @@ async def sql_agent_node(state: AgentState):
         return {"sql_data": f"查询出错：{result['error']}"}
 
     # 返回纯 JSON 字符串形式，方便 Coder 解析
-    rows_str = str(result.get('rows', []))
+    rows_str = json.dumps(result.get('rows', []), ensure_ascii=False)
     return {"sql_data": rows_str}
 
 
@@ -98,17 +100,25 @@ async def rag_agent_node(state: AgentState):
 
 # --- 节点 3：Coder 专家 ---
 async def coder_agent_node(state: AgentState):
-    # 这里的 sql_data 已经是上面 SQL 专家查出来的了
-    prompt = f"""你是高级 Python 数据分析师。请编写 Python 代码解答用户的计算需求。
+    prompt = f"""你是高级 Python 数据与可视化专家。请编写 Python 代码解答用户的计算或画图需求。
 
-    已经有一个变量 `data`，包含了上一步数据库查询的结果（JSON字符串格式）。
-    只能使用基础内置函数，不能用 os、sys、requests 等。
-    用 print() 输出你的最终结果。
+    环境说明：
+    - 有一个变量 `data`，包含上一步数据库查询结果的 JSON 字符串。
+    - 有一个现成函数 `generate_chart(data, x_key, y_key, chart_type)`，返回一个字典。
+    - chart_type 支持 'bar'（柱状图）, 'line'（折线图）, 'pie'（饼图）。
+    - 你需要使用 print() 输出该字典，外部程序会自动提取其中的图片。
 
     用户问题：{state['question']}
     上一步的数据库结果：{state.get('sql_data', '')}
 
-    请直接输出 Python 代码，不要包含 markdown 代码块。"""
+    请直接输出 Python 代码，不要包含 markdown 代码块。
+
+    【严格遵循以下代码模板】：
+    import json
+    records = json.loads(data)
+    result = generate_chart(records, x_key='region', y_key='SUM(amount)', chart_type='bar')
+    print(result)
+    """
 
     resp = await client.chat.completions.create(
         model=settings.deepseek_model,
@@ -120,13 +130,29 @@ async def coder_agent_node(state: AgentState):
 
     print(f"[Coder 专家] 生成的代码:\n{code}")
 
-    # 直接把 SQL 专家给的数据当上下文传进去
     sql_context = state.get("sql_data", "")
-
-    exec_result = execute_python(code, sql_context)
+    exec_result = execute_python(code, sql_context, extra_globals={"generate_chart": generate_chart})
 
     if exec_result["success"]:
-        return {"coder_data": f"代码执行结果：\n{exec_result['output']}"}
+        output_text = exec_result["output"]
+        chart_b64 = ""
+
+        # 1. 尝试从输出里提取 base64
+        if "'image_base64':" in output_text or '"image_base64":' in output_text:
+            try:
+                # 使用 ast.literal_eval 安全解析大模型 print 出来的字符串字典
+                import ast
+                dict_result = ast.literal_eval(output_text)
+                if isinstance(dict_result, dict) and dict_result.get("success"):
+                    chart_b64 = dict_result.get("image_base64", "")
+                    print(f"✅ [Coder 专家] 成功提取到图片，Base64 长度: {len(chart_b64)}")
+            except Exception as e:
+                print(f"⚠️ [Coder 专家] 解析图片数据失败: {e}")
+
+        return {
+            "coder_data": f"代码执行结果：\n{output_text}",
+            "chart_base64": chart_b64
+        }
     else:
         return {"coder_data": f"代码执行失败：{exec_result['error']}"}
 
@@ -162,7 +188,8 @@ async def synthesizer_node(state: AgentState):
         "final_answer": final_answer,
         "sql_data": state.get("sql_data"),
         "rag_data": state.get("rag_data"),
-        "coder_data": state.get("coder_data")
+        "coder_data": state.get("coder_data"),
+        "chart_base64": state.get("chart_base64")
     }
 
 # --- 条件路由 ---

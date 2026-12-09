@@ -57,7 +57,17 @@ if st.button("查询", type="primary"):
                             elif data["type"] == "final":
                                 answer_container.markdown(f"### 💡 最终回答\n{data['message']}")
 
-                                # 顺手把底层的查询过程展示出来（如果你想要的话）
+                                # 如果后端传了图片数据，就渲染出来
+                                if data.get("chart_base64"):
+                                    import base64
+
+                                    try:
+                                        img_bytes = base64.b64decode(data["chart_base64"])
+                                        # 用 Streamlit 显示图片
+                                        st.image(img_bytes, caption="📊 数据可视化结果")
+                                    except Exception as e:
+                                        st.error(f"图片渲染失败: {e}")
+
                                 with st.expander("查看底层工作细节"):
                                     if data.get("sql_data"):
                                         st.markdown("**🗄️ 数据库结果：**")

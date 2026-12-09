@@ -40,8 +40,7 @@ async def sse_generator(question: str, session_id: str):
             node_name = event["name"]
             if node_name == "synthesizer":
                 output_data = event["data"]["output"]
-                # 把数据也一起打包发送
-                yield f"data: {json.dumps({'type': 'final', 'message': output_data.get('final_answer'), 'sql_data': output_data.get('sql_data'), 'rag_data': output_data.get('rag_data')}, ensure_ascii=False)}\n\n"
+                yield f"data: {json.dumps({'type': 'final', 'message': output_data.get('final_answer'), 'sql_data': output_data.get('sql_data'), 'rag_data': output_data.get('rag_data'), 'chart_base64': output_data.get('chart_base64')}, ensure_ascii=False)}\n\n"
 
     yield "data: [DONE]\n\n"
 
