@@ -4,6 +4,7 @@ from openai import AsyncOpenAI
 from src.core.config import settings
 from src.skills.run_sql import run_sql
 from src.skills.search_docs import search_docs
+from src.skills.execute_python import execute_python
 
 client = AsyncOpenAI(
     api_key=settings.deepseek_api_key,
@@ -11,24 +12,26 @@ client = AsyncOpenAI(
 )
 
 
-# 1. 增加 route 状态字段
 class AgentState(TypedDict):
     question: str
-    route: str  # 新增：路由决定
+    route: str
     sql_data: str
     rag_data: str
+    coder_data: str
+    sql_data: str
     final_answer: str
 
 
 # --- 节点 0：路由协调者（意图识别） ---
 async def router_node(state: AgentState):
     prompt = f"""你是一个智能调度员。请判断用户的问题需要哪种能力来解答：
-    1. 如果只是查具体数据（如销售额、记录数），输出：sql_only
-    2. 如果只是查业务规则、文档定义（如高潜客户是什么），输出：rag_only
-    3. 如果既需要查数据，又需要查文档（如：华东区卖了多少钱，符合标准吗），输出：both
+        1. 如果只是查具体数据（如销售额、记录数），输出：sql_only
+        2. 如果只是查业务规则、文档定义，输出：rag_only
+        3. 如果既需要查数据，又需要查文档，输出：both
+        4. 如果问题包含复杂的数学计算、统计、数据转换（如“算一下百分比”、“求平均值”），输出：coder
 
-    用户问题：{state['question']}
-    严格只输出上述三个单词之一，不要任何解释和标点符号。"""
+        用户问题：{state['question']}
+        严格只输出上述四个单词之一。"""
 
     resp = await client.chat.completions.create(
         model=settings.deepseek_model,
@@ -78,24 +81,27 @@ async def sql_agent_node(state: AgentState):
         return {"sql_data": f"数据库查询出错：{result['error']}"}
     return {"sql_data": f"SQL查询结果：{result.get('rows', '无数据')}"}
 
+
 # --- 节点 2：RAG 专家 ---
 async def rag_agent_node(state: AgentState):
     docs = search_docs(state['question'])
     return {"rag_data": f"文档检索结果：\n{docs}"}
 
 
+
 # --- 节点 3：汇总专家 ---
 async def synthesizer_node(state: AgentState):
-    prompt = f"""你是数据分析总结专家。请结合下面信息回答用户。
+    prompt = f"""你是总结专家。请结合下面三方面的信息回答用户。
 
-    用户问题：{state['question']}
-    数据库结果：{state.get('sql_data', '无')}
-    文档结果：{state.get('rag_data', '无')}
+        用户问题：{state['question']}
+        数据库结果：{state.get('sql_data', '无')}
+        文档结果：{state.get('rag_data', '无')}
+        计算代码结果：{state.get('coder_data', '无')}
 
-    注意：
-    1. 如果数据库结果包含 'None'，说明查询没有匹配到记录，请直接告诉用户“没有找到相关数据”，不要输出原始的 None。
-    2. 如果某方面没有信息（比如显示“无”），就忽略它，不要强行编造。
-    3. 给出清晰简洁、像人类分析师一样的回答。"""
+        注意：
+        1. 如果数据库结果包含 'None'，说明查询没有匹配到记录，请直接告诉用户“没有找到相关数据”。
+        2. 如果某方面没有信息，就忽略它。
+        3. 回答要像人类分析师一样清晰简洁。"""
 
     resp = await client.chat.completions.create(
         model=settings.deepseek_model,
@@ -104,6 +110,53 @@ async def synthesizer_node(state: AgentState):
     )
     return {"final_answer": resp.choices[0].message.content.strip()}
 
+
+# --- 节点4：Coder 专家 ---
+async def coder_agent_node(state: AgentState):
+    prompt = f"""你是高级 Python 数据分析师。你的任务是编写 Python 代码来解答用户的计算需求。
+
+    你可以使用的环境：
+    - 已经有一个变量 `data`，包含了上一步数据库查询的结果（JSON格式的字符串）。如果上一步没有数据，`data` 就是空字符串。
+    - 只能使用基础内置函数，不能用 os、sys、requests 等。
+    - 用 print() 输出你的最终结果。
+
+    用户问题：{state['question']}
+    上一步的数据库结果：{state.get('sql_data', '')}
+
+    请直接输出 Python 代码，不要包含 markdown 代码块（不要出现 ```python ）。
+    代码示例：
+    import json
+    records = json.loads(data)
+    total = sum(r['SUM(amount)'] for r in records if 'SUM(amount)' in r)
+    print(f"计算结果：{total}")
+    """
+
+    resp = await client.chat.completions.create(
+        model=settings.deepseek_model,
+        messages=[{"role": "user", "content": prompt}],
+        temperature=0,
+    )
+    code = resp.choices[0].message.content.strip()
+    # 兜底清理 markdown 代码块
+    code = code.replace("```python", "").replace("```", "").strip()
+
+    print(f"[Coder 专家] 生成的代码:\n{code}")
+
+    # 提取 SQL 数据（如果是无数据，传空字符串）
+    sql_context = state.get("sql_data", "")
+    if "SQL查询结果：" in sql_context:
+        sql_context = sql_context.replace("SQL查询结果：", "").strip()
+    else:
+        sql_context = ""
+
+    exec_result = execute_python(code, sql_context)
+
+    if exec_result["success"]:
+        return {"coder_data": f"代码执行结果：\n{exec_result['output']}"}
+    else:
+        return {"coder_data": f"代码执行失败：{exec_result['error']}"}
+
+
 # --- 路由雷达：决定下一步去哪 ---
 def route_decision(state: AgentState):
     route = state["route"]
@@ -111,6 +164,8 @@ def route_decision(state: AgentState):
         return "to_sql"
     elif route == "rag_only":
         return "to_rag"
+    elif route == "coder":
+        return "to_coder"
     else:
         # 返回列表，LangGraph 会自动并行执行这两个节点
         return ["to_sql", "to_rag"]
@@ -124,6 +179,7 @@ workflow.add_node("router", router_node)
 workflow.add_node("sql_expert", sql_agent_node)
 workflow.add_node("rag_expert", rag_agent_node)
 workflow.add_node("synthesizer", synthesizer_node)
+workflow.add_node("coder_expert", coder_agent_node)
 
 # 起点连到路由器
 workflow.add_edge(START, "router")
@@ -135,12 +191,14 @@ workflow.add_conditional_edges(
     {
         "to_sql": "sql_expert",
         "to_rag": "rag_expert",
+        "to_coder": "coder_expert",
     }
 )
 
 # 专家跑完后都连到汇总
 workflow.add_edge("sql_expert", "synthesizer")
 workflow.add_edge("rag_expert", "synthesizer")
+workflow.add_edge("coder_expert", "synthesizer")
 
 workflow.add_edge("synthesizer", END)
 
