@@ -5,6 +5,8 @@ from src.core.config import settings
 from src.skills.run_sql import run_sql
 from src.skills.search_docs import search_docs
 from src.skills.execute_python import execute_python
+from src.core.memory import get_history, save_message
+import json
 
 client = AsyncOpenAI(
     api_key=settings.deepseek_api_key,
@@ -14,6 +16,8 @@ client = AsyncOpenAI(
 
 class AgentState(TypedDict):
     question: str
+    session_id: str
+    history: List[dict] # 用来装 Redis 里的历史对话
     route: str
     sql_data: str
     rag_data: str
@@ -23,14 +27,18 @@ class AgentState(TypedDict):
 
 # --- 节点 0：路由协调者 ---
 async def router_node(state: AgentState):
-    prompt = f"""你是一个智能调度员。请判断用户的问题需要哪种能力来解答：
-        1. 如果只是查具体数据（如销售额、记录数），输出：sql_only
-        2. 如果只是查业务规则、文档定义（如高潜客户是什么），输出：rag_only
-        3. 如果既需要查数据，又需要查文档，输出：both
-        4. 如果问题包含复杂的数学计算、统计、数据转换（如“算一下百分比”、“求平均值”），输出：coder
+    session_id = state.get("session_id","default")
+    history = await get_history(session_id)
 
-        用户问题：{state['question']}
-        严格只输出上述四个单词之一，不要任何解释和标点。"""
+    prompt = f"""你是一个智能调度员。请判断用户的问题需要哪种能力来解答：
+            1. 如果只是查具体数据（如销售额、记录数），输出：sql_only
+            2. 如果只是查业务规则、文档定义（如高潜客户是什么），输出：rag_only
+            3. 如果既需要查数据，又需要查文档，输出：both
+            4. 如果问题包含复杂的数学计算、统计、数据转换（如“算一下百分比”、“求平均值”），输出：coder
+
+            历史上下文：{history}
+            用户问题：{state['question']}
+            严格只输出上述四个单词之一，不要任何解释和标点。"""
 
     resp = await client.chat.completions.create(
         model=settings.deepseek_model,
@@ -43,7 +51,7 @@ async def router_node(state: AgentState):
         decision = "both"
 
     print(f"\n[路由决定] 识别意图为: {decision}")
-    return {"route": decision}
+    return {"route": decision, "history": history}
 
 
 # --- 节点 1：SQL 专家 ---
@@ -127,6 +135,7 @@ async def coder_agent_node(state: AgentState):
 async def synthesizer_node(state: AgentState):
     prompt = f"""你是总结专家。请结合下面三方面的信息回答用户。
 
+    历史上下文：{state.get('history', [])}
     用户问题：{state['question']}
     数据库结果：{state.get('sql_data', '无')}
     文档结果：{state.get('rag_data', '无')}
@@ -142,8 +151,19 @@ async def synthesizer_node(state: AgentState):
         messages=[{"role": "user", "content": prompt}],
         temperature=0,
     )
-    return {"final_answer": resp.choices[0].message.content.strip()}
+    final_answer = resp.choices[0].message.content.strip()
 
+    # 将这一轮对话存入 Redis
+    session_id = state.get("session_id", "default")
+    await save_message(session_id, "user", state['question'])
+    await save_message(session_id, "assistant", final_answer)
+
+    return {
+        "final_answer": final_answer,
+        "sql_data": state.get("sql_data"),
+        "rag_data": state.get("rag_data"),
+        "coder_data": state.get("coder_data")
+    }
 
 # --- 条件路由 ---
 def route_decision(state: AgentState):
@@ -209,8 +229,11 @@ app_graph = workflow.compile()
 
 
 # 对外接口
-async def run_multi_agent(question: str) -> dict:
-    inputs = {"question": question}
+async def run_multi_agent(question: str, session_id: str = "default") -> dict:
+    inputs = {
+        "question": question,
+        "session_id": session_id
+    }
     final_state = await app_graph.ainvoke(inputs)
     return {
         "question": question,
