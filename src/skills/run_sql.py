@@ -58,6 +58,6 @@ async def run_sql(sql: str) -> dict:
 
     # 4. 如果查询成功，把结果存进 Redis，设置 5 分钟（300秒）过期
     if "error" not in result:
-        await redis_client.setex(cache_key, 300, json.dumps(result, ensure_ascii=False))
+        await redis_client.setex(cache_key, 300, json.dumps(result, ensure_ascii=False, default=str))
 
     return result

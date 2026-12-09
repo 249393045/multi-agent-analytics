@@ -5,7 +5,7 @@ import uuid
 
 st.set_page_config(page_title="智能数据分析", page_icon="📊")
 st.title("📊 智能数据分析")
-st.caption("输入自然语言问题，多 Agent 自动协作回答")
+st.caption("输入自然语言问题，基于大模型的企业级数据分析平台")
 
 # 生成或获取当前的 Session ID（用于 Redis 记忆）
 if "session_id" not in st.session_state:
