@@ -20,9 +20,12 @@ st.markdown(
     <style>
     #MainMenu, footer {visibility: hidden;}
     header[data-testid="stHeader"] {background: transparent;}
-    [data-testid="stToolbar"],
+    /* 只隐藏具体按钮，不要整块隐藏 stToolbar：
+       侧边栏折叠后的“展开”按钮 stExpandSidebarButton 就在 stToolbar 里 */
     [data-testid="stDecoration"],
-    [data-testid="stAppDeployButton"] {display: none;}
+    [data-testid="stAppDeployButton"],
+    [data-testid="stMainMenu"] {display: none;}
+    [data-testid="stExpandSidebarButton"] {visibility: visible !important; opacity: 1 !important;}
     .block-container {padding-top: 4.2rem; padding-bottom: 5rem; max-width: 1150px;}
     [data-testid="stSidebar"] {border-right: 1px solid rgba(49, 51, 63, 0.08);}
     [data-testid="stSidebar"] .block-container {padding-top: 1.4rem;}

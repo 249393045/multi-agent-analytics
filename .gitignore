@@ -4,4 +4,16 @@ __pycache__/
 *.pyc
 .venv/
 chroma_data/
-mysql_data/
+logs/
+
+# Python 构建产物（pip install -e 会生成，含本机绝对路径）
+*.egg-info/
+build/
+dist/
+
+# 测试与检查工具缓存
+.pytest_cache/
+.ruff_cache/
+
+# IDE 个人配置（不同机器会互相覆盖）
+.idea/
